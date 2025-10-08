@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ride Hailing App - OOP Design</title>
+</head>
+<body>
+  <h2>Ride Hailing App</h2>
+  <p>Choose Fare Strategy:</p>
+  <select id="fareType">
+    <option value="normal">Normal Fare</option>
+    <option value="surge">Surge Pricing</option>
+    <option value="discount">Discounted Fare</option>
+  </select>
+  <br><br>
+  <button onclick="bookRide()">Book Ride</button>
+  <button onclick="cancelRide()">Cancel Ride</button>
+  <button onclick="rateRide()">Rate Ride</button>
+
+  <div id="output" style="margin-top: 20px; font-family: monospace;"></div>
+
+  <script>
+    // ---------- OOP Classes and Design Patterns ----------
+
+    // User Classes
+    class User {
+      constructor(id, name) {
+        this.id = id;
+        this.name = name;
+      }
+    }
+
+    class Rider extends User {}
+    class Driver extends User {}
+
+    // ---------- Observer Pattern ----------
+    class RideObserver {
+      update(event) {
+        // To be overridden
+      }
+    }
+
+    class RiderNotificationObserver extends RideObserver {
+      constructor(rider) {
+        super();
+        this.rider = rider;
+      }
+
+      update(event) {
+        display(`Notification to ${this.rider.name}: ${event}`);
+      }
+    }
+
+    // ---------- Strategy Pattern ----------
+    class FareStrategy {
+      calculateFare(distanceKm) {
+        throw new Error("calculateFare not implemented");
+      }
+    }
+
+    class NormalFare extends FareStrategy {
+      calculateFare(distanceKm) {
+        return 10 * distanceKm;
+      }
+    }
+
+    class SurgeFare extends FareStrategy {
+      calculateFare(distanceKm) {
+        return 15 * distanceKm;
+      }
+    }
+
+    class DiscountedFare extends FareStrategy {
+      calculateFare(distanceKm) {
+        return 8 * distanceKm;
+      }
+    }
+
+    // ---------- Ride Class (Observable) ----------
+    class Ride {
+      constructor(rider) {
+        this.rider = rider;
+        this.driver = null;
+        this.status = 'Requested';
+        this.fare = 0;
+        this.observers = [];
+      }
+
+      attach(observer) {
+        this.observers.push(observer);
+      }
+
+      notify(event) {
+        this.observers.forEach(observer => observer.update(event));
+      }
+
+      assignDriver(driver) {
+        this.driver = driver;
+        this.status = 'Accepted';
+        this.notify('Driver accepted the ride.');
+      }
+
+      cancelByDriver() {
+        this.status = 'Cancelled';
+        this.notify('Driver cancelled the ride.');
+      }
+
+      rateRide(rating) {
+        this.notify(`Ride rated with ${rating} stars.`);
+      }
+    }
+
+    // ---------- Command Pattern ----------
+    class RideCommand {
+      execute() {}
+    }
+
+    class BookRideCommand extends RideCommand {
+      constructor(ride, driver) {
+        super();
+        this.ride = ride;
+        this.driver = driver;
+      }
+
+      execute() {
+        this.ride.assignDriver(this.driver);
+      }
+    }
+
+    class CancelRideCommand extends RideCommand {
+      constructor(ride) {
+        super();
+        this.ride = ride;
+      }
+
+      execute() {
+        this.ride.cancelByDriver();
+      }
+    }
+
+    class RateRideCommand extends RideCommand {
+      constructor(ride, rating) {
+        super();
+        this.ride = ride;
+        this.rating = rating;
+      }
+
+      execute() {
+        this.ride.rateRide(this.rating);
+      }
+    }
+
+    class CommandInvoker {
+      constructor() {
+        this.history = [];
+      }
+
+      execute(command) {
+        command.execute();
+        this.history.push(command);
+      }
+    }
+
+    // ---------- Application Logic ----------
+
+    const rider = new Rider("R1", "Alice");
+    const driver = new Driver("D1", "Bob");
+    let ride = null;
+    const invoker = new CommandInvoker();
+
+    function getFareStrategy() {
+      const type = document.getElementById("fareType").value;
+      if (type === "surge") return new SurgeFare();
+      if (type === "discount") return new DiscountedFare();
+      return new NormalFare();
+    }
+
+    function bookRide() {
+      ride = new Ride(rider);
+      const observer = new RiderNotificationObserver(rider);
+      ride.attach(observer);
+
+      const strategy = getFareStrategy();
+      ride.fare = strategy.calculateFare(10); // Assume 10 km
+      display(`Calculated fare: ₹${ride.fare}`);
+
+      const command = new BookRideCommand(ride, driver);
+      invoker.execute(command);
+    }
+
+    function cancelRide() {
+      if (!ride) return display("No active ride to cancel.");
+      const command = new CancelRideCommand(ride);
+      invoker.execute(command);
+    }
+
+    function rateRide() {
+      if (!ride) return display("No ride to rate.");
+      const rating = Math.floor(Math.random() * 5) + 1;
+      const command = new RateRideCommand(ride, rating);
+      invoker.execute(command);
+    }
+
+    // ---------- Helper Function ----------
+    function display(message) {
+      const div = document.getElementById("output");
+      div.innerHTML += message + "<br>";
+    }
+  </script>
+</body>
+</html>
